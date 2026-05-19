@@ -700,32 +700,46 @@ class App(ctk.CTk):
             btn.pack(fill="x", pady=1)
             self.menu_btns[key] = btn
 
-        # Separator & Database buttons
-        sep_db = ctk.CTkFrame(self.menu_container, fg_color="#2A5A8C", height=1)
-        sep_db.pack(fill="x", pady=(6, 4))
+        # Separator between menu groups
+        sep4 = ctk.CTkFrame(self.menu_container, fg_color="#2A5A8C", height=1)
+        sep4.pack(fill="x", pady=(6, 4))
 
-        db_frame = ctk.CTkFrame(self.menu_container, fg_color="transparent")
-        db_frame.pack(fill="x", pady=(0, 2))
+        # ── Grup Settings (expandable) ──
+        self.settings_group_expanded = True
 
-        ctk.CTkButton(db_frame, text="  Export Database",
-                       font=("Segoe UI", 11),
-                       fg_color="transparent",
-                       hover_color="#2A5A8C",
-                       text_color="#8DB4E2",
-                       anchor="w",
-                       height=26,
-                       corner_radius=4,
-                       command=self.export_database).pack(fill="x", pady=1)
+        self.settings_header = ctk.CTkButton(
+            self.menu_container, text="  Settings",
+            font=("Segoe UI", 13, "bold"),
+            fg_color="transparent",
+            hover_color="#2A5A8C",
+            text_color="white",
+            anchor="w",
+            height=36,
+            corner_radius=8,
+            command=self.toggle_settings_group
+        )
+        self.settings_header.pack(fill="x", pady=(0, 1))
 
-        ctk.CTkButton(db_frame, text="  Import Database",
-                       font=("Segoe UI", 11),
-                       fg_color="transparent",
-                       hover_color="#2A5A8C",
-                       text_color="#8DB4E2",
-                       anchor="w",
-                       height=26,
-                       corner_radius=4,
-                       command=self.import_database).pack(fill="x", pady=1)
+        self.settings_sub_frame = ctk.CTkFrame(self.menu_container,
+                                                  fg_color="transparent")
+        self.settings_sub_frame.pack(fill="x", padx=(0, 0))
+
+        settings_menus = [
+            ("export_db", "     \u25b8  Export Database"),
+            ("import_db", "     \u25b8  Import Database"),
+        ]
+        for key, label in settings_menus:
+            btn = ctk.CTkButton(self.settings_sub_frame, text=label,
+                                font=("Segoe UI", 11),
+                                fg_color="transparent",
+                                hover_color="#2A5A8C",
+                                text_color="#8DB4E2",
+                                anchor="w",
+                                height=26,
+                                corner_radius=4,
+                                command=lambda k=key: self.handle_settings(k))
+            btn.pack(fill="x", pady=1)
+            self.menu_btns[key] = btn
 
         # Version
         ctk.CTkLabel(self.sidebar, text="v1.1",
@@ -746,6 +760,19 @@ class App(ctk.CTk):
         else:
             self.buatsurat_sub_frame.pack_forget()
 
+    def toggle_settings_group(self):
+        self.settings_group_expanded = not self.settings_group_expanded
+        if self.settings_group_expanded:
+            self.settings_sub_frame.pack(fill="x")
+        else:
+            self.settings_sub_frame.pack_forget()
+
+    def handle_settings(self, action):
+        if action == "export_db":
+            self.export_database()
+        elif action == "import_db":
+            self.import_database()
+
     # ─────────────────────── PAGE SWITCHING ───────────────────────
 
     def show_page(self, page_name):
@@ -765,6 +792,10 @@ class App(ctk.CTk):
             if not self.buatsurat_group_expanded:
                 self.buatsurat_group_expanded = True
                 self.buatsurat_sub_frame.pack(fill="x")
+        if page_name in ("export_db", "import_db"):
+            if not self.settings_group_expanded:
+                self.settings_group_expanded = True
+                self.settings_sub_frame.pack(fill="x")
 
         # Clear content
         for w in self.content.winfo_children():
