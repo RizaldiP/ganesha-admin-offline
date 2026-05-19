@@ -237,6 +237,28 @@ class Database:
             self.cursor.execute(sql, (kapal_id, *data))
         self.conn.commit()
 
+    # ── Database Export/Import ──
+
+    def close(self):
+        self.conn.close()
+
+    def reconnect(self):
+        self.conn = sqlite3.connect(DB_FILE)
+        self.cursor = self.conn.cursor()
+
+    def export_db(self, dest_path):
+        self.close()
+        shutil.copy2(DB_FILE, dest_path)
+        self.reconnect()
+        return True
+
+    def import_db(self, src_path):
+        self.close()
+        shutil.copy2(src_path, DB_FILE)
+        self.reconnect()
+        self.create_tables()
+        return True
+
 
 class PDF(FPDF):
     def header(self):
@@ -552,6 +574,7 @@ class App(ctk.CTk):
         self.content.grid_columnconfigure(0, weight=1)
 
         self.show_page("pekerjaan")
+        self.after(500, self.check_auto_backup)
 
     def create_sidebar(self):
         # Logo
@@ -677,8 +700,35 @@ class App(ctk.CTk):
             btn.pack(fill="x", pady=1)
             self.menu_btns[key] = btn
 
+        # Separator & Database buttons
+        sep_db = ctk.CTkFrame(self.menu_container, fg_color="#2A5A8C", height=1)
+        sep_db.pack(fill="x", pady=(6, 4))
+
+        db_frame = ctk.CTkFrame(self.menu_container, fg_color="transparent")
+        db_frame.pack(fill="x", pady=(0, 2))
+
+        ctk.CTkButton(db_frame, text="  Export Database",
+                       font=("Segoe UI", 11),
+                       fg_color="transparent",
+                       hover_color="#2A5A8C",
+                       text_color="#8DB4E2",
+                       anchor="w",
+                       height=26,
+                       corner_radius=4,
+                       command=self.export_database).pack(fill="x", pady=1)
+
+        ctk.CTkButton(db_frame, text="  Import Database",
+                       font=("Segoe UI", 11),
+                       fg_color="transparent",
+                       hover_color="#2A5A8C",
+                       text_color="#8DB4E2",
+                       anchor="w",
+                       height=26,
+                       corner_radius=4,
+                       command=self.import_database).pack(fill="x", pady=1)
+
         # Version
-        ctk.CTkLabel(self.sidebar, text="v1.0",
+        ctk.CTkLabel(self.sidebar, text="v1.1",
                       font=("Segoe UI", 10),
                       text_color="#5A7DA8").pack(side="bottom", pady=12)
 
@@ -2834,6 +2884,72 @@ class App(ctk.CTk):
         except Exception as e:
             messagebox.showerror("Error", f"Gagal membuka PDF:\n{e}")
 
+    # ── Database Export/Import UI ──
+
+    def export_database(self):
+        filepath = filedialog.asksaveasfilename(
+            defaultextension=".db",
+            filetypes=[("Database files", "*.db"), ("All files", "*.*")],
+            initialfile=f"ptganesha_backup_{datetime.now().strftime('%Y%m%d_%H%M')}.db"
+        )
+        if not filepath:
+            return
+        try:
+            self.db.export_db(filepath)
+            messagebox.showinfo("Sukses", f"Database berhasil diexport!\n{filepath}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Gagal export database:\n{e}")
+
+    def import_database(self):
+        if not messagebox.askyesno(
+            "Peringatan",
+            "Import database akan MENGGANTI seluruh data yang ada saat ini.\n\n"
+            "Pastikan anda sudah melakukan export database sebelumnya jika tidak ingin kehilangan data.\n\n"
+            "Lanjutkan?"
+        ):
+            return
+
+        filepath = filedialog.askopenfilename(
+            title="Pilih file database untuk diimport",
+            filetypes=[("Database files", "*.db"), ("All files", "*.*")]
+        )
+        if not filepath:
+            return
+        try:
+            self.db.import_db(filepath)
+            messagebox.showinfo("Sukses", "Database berhasil diimport!\nHalaman akan dimuat ulang.")
+            self.refresh_after_import()
+        except Exception as e:
+            messagebox.showerror("Error", f"Gagal import database:\n{e}")
+
+    def refresh_after_import(self):
+        for w in self.content.winfo_children():
+            w.destroy()
+        if self.current_page:
+            self.show_page(self.current_page)
+
+    def check_auto_backup(self):
+        today = datetime.now().strftime("%Y-%m-%d")
+        last_backup = self.db.get_setting("last_backup_date", "")
+        if last_backup == today:
+            return
+        if last_backup:
+            try:
+                diff = (datetime.now() - datetime.strptime(last_backup, "%Y-%m-%d")).days
+                if diff < 2:
+                    return
+            except:
+                pass
+        backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Backup_data")
+        if getattr(sys, 'frozen', False):
+            backup_dir = os.path.join(os.path.dirname(sys.executable), "Backup_data")
+        os.makedirs(backup_dir, exist_ok=True)
+        backup_path = os.path.join(backup_dir, "ptganesha_backup.db")
+        try:
+            self.db.export_db(backup_path)
+            self.db.set_setting("last_backup_date", today)
+        except:
+            pass
 
 if __name__ == "__main__":
     import sys

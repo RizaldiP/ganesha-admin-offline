@@ -1,7 +1,10 @@
 build/
 dist/
 *.exe
-*.db
 __pycache__/
 *.pyc
 *.spec
+
+# Ignore local db, but track the auto backup
+*.db
+!Backup_data/ptganesha_backup.db
